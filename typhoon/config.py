@@ -17,6 +17,8 @@ SUPPORTED_TYPE = 0x4E2A
 
 
 def config_path() -> Path:
+    if directory := os.environ.get("TYPHOON_CONFIG_DIR"):
+        return Path(directory) / "device.json"
     return Path.home() / "Library/Application Support/Typhoon/device.json"
 
 

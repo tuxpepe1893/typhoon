@@ -47,6 +47,37 @@ typhoon cloud-logout
 
 `--json` gives structured output. A failed command returns a nonzero exit status and an error. Every write reads the existing state first, keeps unrelated settings as they were, and confirms the result with a separate readback. `verified` means the AC reported the requested settings; it isn't the same as seeing the change on the unit. The GUI labels cloud readbacks separately. If a command times out after it was sent, refresh before retrying, because the unit may already have applied it.
 
+## Docker and MCP
+
+The Docker image includes Typhoon's local Wi-Fi CLI and MCP server. It controls a single configured Tornado/AUX unit over the LAN. The macOS app, Apple Home login service, and Tornado account sign-in run on macOS.
+
+Build the image and configure your AC once. Replace `AC_IP` and `AC_MAC` with the unit's local IPv4 and MAC addresses. You can find them with `typhoon discover` on a machine on the same LAN or in your router's device list. The named volume keeps configuration when containers are replaced.
+
+```sh
+docker build -t typhoon .
+docker run --rm -v typhoon-data:/data typhoon \
+  typhoon configure --host AC_IP --mac AC_MAC --name "Living room"
+docker run --rm -v typhoon-data:/data typhoon typhoon status
+```
+
+The Docker host needs a route to the AC's IPv4 address. Use a DHCP reservation for that address. If it changes, run the same configure command with the new address.
+
+Start the Streamable HTTP server and point your MCP client at `http://127.0.0.1:8000/mcp`.
+
+```sh
+docker run --rm --name typhoon-mcp -v typhoon-data:/data \
+  -p 127.0.0.1:8000:8000 typhoon
+```
+
+HTTP access is unauthenticated and intended for agents on the Docker host. Keep the published port bound to loopback. For a client that launches an MCP subprocess, use `docker` as the command with these arguments instead:
+
+```json
+["run", "--rm", "-i", "-v", "typhoon-data:/data", "typhoon", "python", "-m", "typhoon.mcp_server"]
+```
+
+- `get_ac_status` reads power, setpoint, mode, fan, display, vertical swing, and ambient temperature when available.
+- `set_ac` accepts one or more of `power`, `temperature`, `mode`, `fan`, `display`, and `swing`. Pass booleans for power, display, and swing. The tool preserves omitted settings and returns a verified readback. Refresh status after a write that fails verification.
+
 ## Apple Home
 
 Connect to the local AC in Typhoon, then open **Apple Home** in the sidebar and select **Enable Bridge**. Once the bridge is available, select **Show Pairing Code**. On an iPhone or iPad, open Apple's Home app, choose **Add Accessory**, and scan the QR code or enter the displayed setup code. The bridge exposes a thermostat and a separate switch for the indoor display.
