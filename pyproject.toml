@@ -23,7 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pyinstaller>=6.16"]
-mcp = ["mcp==1.30.0"]
+mcp = ["mcp==2.3.0"]
 
 [project.urls]
 Homepage = "https://github.com/tuxpepe1893/typhoon"
