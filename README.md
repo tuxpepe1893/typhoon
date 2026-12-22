@@ -1,6 +1,6 @@
 # Typhoon
 
-A native macOS app and CLI for local Wi-Fi control of a Tornado SMART‑22X SQ (WIFI) air conditioner, with an Apple Home bridge hosted on the Mac. Local control uses the AUX/Broadlink protocol, and the app and CLI share a Python controller. An optional Tornado account connection provides a cloud fallback.
+A native macOS & Linux app and CLI for local Wi-Fi control of a Tornado SMART‑22X SQ (WIFI) air conditioner, with an Apple Home bridge. Local control uses the AUX/Broadlink protocol, and the app and CLI share a Python controller. An optional Tornado account connection provides a cloud fallback. On Linux, the desktop app automatically uses **GTK 4 / Libadwaita** on GNOME and **Qt 6** (PySide6 or PyQt6) on KDE.
 
 Typhoon has been tested against a real SMART‑22X SQ (AUX device type `0x4E2A`). The Mac app controlled the indoor display, and physical testing found and corrected this model's inverted display flag. Pairing with Apple Home also worked: setting the Home thermostat to 18°C changed the AC's own display to 18°C. Other AUX-based units may work but are untested. The cloud fallback has not been verified against a real account. See the [verification record](docs/verification.md) and [protocol research](docs/research.md).
 
@@ -98,6 +98,8 @@ typhoon homekit disable
 
 ## Build and install
 
+### macOS
+
 You need macOS 14 or later, the Xcode command-line tools, and [`uv`](https://docs.astral.sh/uv/). The app bundle includes its own Python runtime and dependencies, so it doesn't use the project's virtual environment once installed.
 
 ```sh
@@ -105,6 +107,23 @@ You need macOS 14 or later, the Xcode command-line tools, and [`uv`](https://doc
 ./scripts/install.sh
 uv run --extra dev pytest -q
 ```
+
+### Linux (GNOME / KDE)
+
+You need Python 3.11+, [`uv`](https://docs.astral.sh/uv/), and the native toolkit bindings for your desktop environment:
+
+- **GNOME (GTK 4 + Libadwaita):** `python3-gobject`, `gtk4`, `libadwaita` (Debian/Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`)
+- **KDE (Qt 6):** `python3-pyside6` or `python3-pyqt6` (or `uv pip install PySide6`)
+- **Optional Tornado cloud sessions:** `libsecret` (`secret-tool`, works with GNOME Keyring and KDE KWallet)
+
+```sh
+./scripts/install.sh
+typhoon-gui              # auto-detects GNOME -> GTK, KDE -> Qt
+typhoon --json doctor
+uv run --extra dev pytest -q
+```
+
+You can override the toolkit with `typhoon-gui --toolkit gtk`, `typhoon-gui --toolkit qt`, or `TYPHOON_GUI_BACKEND=gtk|qt` (or launch via `typhoon gui`). Device settings are stored in `${XDG_CONFIG_HOME:-~/.config}/typhoon/` with owner-only permissions, and `typhoon homekit enable` installs a `systemd --user` service (`typhoon-homekit.service`).
 
 The build goes to `build/Typhoon.app`. Installation puts the app in `~/Applications/Typhoon.app` (or replaces an existing `/Applications/Typhoon.app` if you moved it there) and links the CLI at `~/.local/bin/typhoon`. If the Apple Home service is already enabled, installation refreshes and restarts it so it runs the newly installed code. Builds are signed ad hoc by default. To sign the app with a stable identity for its network backend across updates, set `TYPHOON_SIGNING_IDENTITY` to an installed Developer ID Application identity before building. Signing doesn't notarize the app.
 

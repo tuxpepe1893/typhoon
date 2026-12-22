@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Install/manage the current user's Typhoon login service."""
+"""Install/manage the current user's Typhoon login service (macOS launchd or Linux XDG autostart)."""
 import argparse
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 
 LABEL = "com.tuxpepe1893.typhoon.desktop"
@@ -15,6 +17,50 @@ APP = next((path for path in [Path.home() / "Applications/Typhoon.app",
 EXECUTABLE = APP / "Contents/MacOS/Typhoon"
 AGENT = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
 TARGET = f"gui/{os.getuid()}/{LABEL}"
+
+
+def _linux_autostart_path() -> Path:
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg_config) if xdg_config else Path.home() / ".config"
+    return base / "autostart" / "com.tuxpepe1893.typhoon.desktop"
+
+
+def _linux_gui_executable() -> Path:
+    candidate = Path.home() / ".local/bin/typhoon-gui"
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return candidate
+    if found := shutil.which("typhoon-gui"):
+        return Path(found)
+    raise RuntimeError("Install Typhoon with ./scripts/install.sh before enabling autostart.")
+
+
+def _linux_enable():
+    exe = _linux_gui_executable()
+    autostart = _linux_autostart_path()
+    autostart.parent.mkdir(parents=True, exist_ok=True)
+    content = (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=Typhoon\n"
+        "Comment=Local Wi-Fi and cloud controller for Tornado/AUX air conditioners\n"
+        f"Exec={exe} --background\n"
+        "Icon=com.tuxpepe1893.typhoon\n"
+        "Terminal=false\n"
+        "X-GNOME-Autostart-enabled=true\n"
+    )
+    autostart.write_text(content, encoding="utf-8")
+    print(f"Typhoon Linux autostart enabled ({autostart}).")
+
+
+def _linux_disable():
+    autostart = _linux_autostart_path()
+    autostart.unlink(missing_ok=True)
+    print("Typhoon desktop automatic startup disabled. Apple Home is unchanged.")
+
+
+def _linux_status():
+    autostart = _linux_autostart_path()
+    print(f"Start at login (XDG autostart): {autostart.is_file()} ({autostart})")
 
 
 def launchctl(*args, check=True):
@@ -82,6 +128,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["enable", "disable", "status"])
     action = parser.parse_args().action
+    if sys.platform.startswith("linux"):
+        if action == "enable":
+            _linux_enable()
+        elif action == "disable":
+            _linux_disable()
+        else:
+            _linux_status()
+        return
     if action == "enable":
         enable()
     elif action == "disable":

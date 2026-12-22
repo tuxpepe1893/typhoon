@@ -1,10 +1,14 @@
 """Bounded Broadlink discovery, including shorter AUX discovery responses."""
 
+import ctypes
+import ctypes.util
 import ipaddress
 import re
 import selectors
+import shutil
 import socket
 import subprocess
+import sys
 import time
 
 from broadlink.protocol import Datetime
@@ -15,10 +19,32 @@ from .errors import TyphoonError
 DISCOVERY_PORTS = (80, 15001, 2415)
 
 
-def local_interfaces() -> list[dict]:
-    """Read local interface addresses; this does not contact network devices."""
+def _interfaces_from_ip() -> list[dict]:
+    ip_bin = shutil.which("ip") or next((p for p in ("/usr/sbin/ip", "/sbin/ip", "/usr/bin/ip") if shutil.which(p)), None)
+    if not ip_bin:
+        return []
     try:
-        output = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True, timeout=3, check=True).stdout
+        output = subprocess.run([ip_bin, "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=3, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    result = []
+    for line in output.splitlines():
+        match = re.match(r"^\d+:\s+(\S+)\s+inet\s+(\d+(?:\.\d+){3})/(\d+)(?:.*?\bbrd\s+(\d+(?:\.\d+){3}))?", line.strip())
+        if not match:
+            continue
+        name, addr, prefix, brd = match.groups()
+        iface = ipaddress.IPv4Interface(f"{addr}/{prefix}")
+        if iface.ip.is_loopback:
+            continue
+        broadcast = brd or str(iface.network.broadcast_address)
+        result.append({"name": name, "address": addr, "broadcast": broadcast})
+    return result
+
+
+def _interfaces_from_ifconfig() -> list[dict]:
+    ifconfig_bin = "/sbin/ifconfig" if sys.platform == "darwin" else (shutil.which("ifconfig") or "/sbin/ifconfig")
+    try:
+        output = subprocess.run([ifconfig_bin], capture_output=True, text=True, timeout=3, check=True).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     result = []
@@ -30,6 +56,77 @@ def local_interfaces() -> list[dict]:
         if match and not ipaddress.IPv4Address(match[1]).is_loopback:
             result.append({"name": name, "address": match[1], "broadcast": match[2]})
     return result
+
+
+def _interfaces_from_getifaddrs() -> list[dict]:
+    """Pure-Python libc getifaddrs fallback (works inside Flatpak/containers without ip or ifconfig)."""
+    if not sys.platform.startswith("linux"):
+        return []
+    libc_name = ctypes.util.find_library("c") or "libc.so.6"
+    try:
+        libc = ctypes.CDLL(libc_name)
+    except OSError:
+        return []
+
+    class SockAddrIn(ctypes.Structure):
+        _fields_ = [
+            ("sin_family", ctypes.c_uint16),
+            ("sin_port", ctypes.c_uint16),
+            ("sin_addr", ctypes.c_ubyte * 4),
+            ("sin_zero", ctypes.c_ubyte * 8),
+        ]
+
+    class IfAddrs(ctypes.Structure):
+        pass
+
+    IfAddrs._fields_ = [
+        ("ifa_next", ctypes.POINTER(IfAddrs)),
+        ("ifa_name", ctypes.c_char_p),
+        ("ifa_flags", ctypes.c_uint),
+        ("ifa_addr", ctypes.c_void_p),
+        ("ifa_netmask", ctypes.c_void_p),
+        ("ifa_ifu", ctypes.c_void_p),
+        ("ifa_data", ctypes.c_void_p),
+    ]
+
+    libc.getifaddrs.argtypes = [ctypes.POINTER(ctypes.POINTER(IfAddrs))]
+    libc.getifaddrs.restype = ctypes.c_int
+    libc.freeifaddrs.argtypes = [ctypes.POINTER(IfAddrs)]
+    libc.freeifaddrs.restype = None
+
+    ptr = ctypes.POINTER(IfAddrs)()
+    if libc.getifaddrs(ctypes.byref(ptr)) != 0:
+        return []
+    result = []
+    try:
+        cur = ptr
+        while cur:
+            entry = cur.contents
+            if entry.ifa_addr:
+                sa = ctypes.cast(entry.ifa_addr, ctypes.POINTER(SockAddrIn)).contents
+                if sa.sin_family == socket.AF_INET:
+                    addr = socket.inet_ntoa(bytes(sa.sin_addr))
+                    ip_obj = ipaddress.IPv4Address(addr)
+                    if not ip_obj.is_loopback:
+                        broadcast = None
+                        if entry.ifa_netmask:
+                            nm = ctypes.cast(entry.ifa_netmask, ctypes.POINTER(SockAddrIn)).contents
+                            if nm.sin_family == socket.AF_INET:
+                                netmask = socket.inet_ntoa(bytes(nm.sin_addr))
+                                broadcast = str(ipaddress.IPv4Interface(f"{addr}/{netmask}").network.broadcast_address)
+                        name = entry.ifa_name.decode("utf-8", errors="replace") if entry.ifa_name else ""
+                        result.append({"name": name, "address": addr, "broadcast": broadcast or "255.255.255.255"})
+            cur = entry.ifa_next
+    finally:
+        libc.freeifaddrs(ptr)
+    return result
+
+
+def local_interfaces() -> list[dict]:
+    """Read local interface addresses; this does not contact network devices."""
+    if sys.platform == "darwin":
+        return _interfaces_from_ifconfig()
+    return _interfaces_from_ip() or _interfaces_from_ifconfig() or _interfaces_from_getifaddrs()
 
 
 def discovery_packet(address: str, port: int, *, magic=False, reversed_address=True) -> bytes:
@@ -99,7 +196,8 @@ def discover(timeout: float = 5, host: str | None = None) -> list[DeviceIdentity
                     errors.append(str(exc))
                     conn.close()
             if not selector.get_map():
-                raise TyphoonError("Cannot open local discovery sockets. Check macOS Local Network permission. " + "; ".join(errors))
+                perm_hint = "Check macOS Local Network permission. " if sys.platform == "darwin" else "Check your firewall and network interface settings. "
+                raise TyphoonError("Cannot open local discovery sockets. " + perm_hint + "; ".join(errors))
             deadline = time.monotonic() + timeout
             next_send = 0
             sent = 0
@@ -128,7 +226,8 @@ def discover(timeout: float = 5, host: str | None = None) -> list[DeviceIdentity
                     if device:
                         devices[device.mac] = device
             if sent == 0:
-                raise TyphoonError("Discovery packets could not be sent. Check macOS Local Network permission and the Wi-Fi connection. " + "; ".join(dict.fromkeys(errors)))
+                perm_hint = "Check macOS Local Network permission and the Wi-Fi connection. " if sys.platform == "darwin" else "Check your firewall and Wi-Fi connection. "
+                raise TyphoonError("Discovery packets could not be sent. " + perm_hint + "; ".join(dict.fromkeys(errors)))
         finally:
             for conn in sockets:
                 conn.close()

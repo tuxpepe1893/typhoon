@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.tuxpepe1893.typhoon</id>
+  <name>Typhoon</name>
+  <summary>Local Wi-Fi and cloud controller for Tornado/AUX air conditioners</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      Typhoon controls Tornado SMART-22X SQ (AUX/Broadlink) air conditioners over your local
+      Wi-Fi network with verified state readbacks, optional Tornado cloud fallback, and an
+      Apple Home bridge.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.tuxpepe1893.typhoon.desktop</launchable>
+  <url type="homepage">https://github.com/tuxpepe1893/typhoon</url>
+  <url type="bugtracker">https://github.com/tuxpepe1893/typhoon/issues</url>
+  <developer id="com.tuxpepe1893">
+    <name>David Tatikashvili</name>
+  </developer>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-22" />
+  </releases>
+</component>

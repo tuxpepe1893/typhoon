@@ -13,6 +13,7 @@ authors = [{ name = "David Tatikashvili" }]
 requires-python = ">=3.11"
 classifiers = [
     "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Topic :: Home Automation",
 ]
@@ -31,6 +32,7 @@ Issues = "https://github.com/tuxpepe1893/typhoon/issues"
 
 [project.scripts]
 typhoon = "typhoon.cli:main"
+typhoon-gui = "typhoon.gui.launcher:main"
 
 [tool.setuptools.packages.find]
 include = ["typhoon*"]

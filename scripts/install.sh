@@ -1,6 +1,50 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if [ "$(uname -s)" = "Linux" ]; then
+  uv sync
+  mkdir -p "$HOME/.local/bin" \
+    "$HOME/.local/share/applications" \
+    "$HOME/.local/share/icons/hicolor/scalable/apps" \
+    "$HOME/.local/share/typhoon/Fonts"
+
+  for bin_name in typhoon typhoon-gui; do
+    target_bin="$HOME/.local/bin/$bin_name"
+    if [ -e "$target_bin" ] && [ ! -L "$target_bin" ]; then
+      echo "Refusing to replace an existing nonsymlink executable at $target_bin" >&2
+      exit 1
+    fi
+    ln -sfn "$PWD/.venv/bin/$bin_name" "$target_bin"
+  done
+
+  "$HOME/.local/bin/typhoon" --json --version >/dev/null
+
+  cp packaging/Fonts/*.ttf "$HOME/.local/share/typhoon/Fonts/"
+  cp packaging/typhoon.svg "$HOME/.local/share/icons/hicolor/scalable/apps/com.tuxpepe1893.typhoon.svg"
+  sed "s|^Exec=.*|Exec=$HOME/.local/bin/typhoon-gui|" \
+    packaging/com.tuxpepe1893.typhoon.desktop \
+    > "$HOME/.local/share/applications/com.tuxpepe1893.typhoon.desktop"
+
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
+  fi
+
+  systemd_unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/typhoon-homekit.service"
+  if [ -f "$systemd_unit" ]; then
+    "$HOME/.local/bin/typhoon" --json homekit enable >/dev/null
+    systemctl --user restart typhoon-homekit.service || true
+  fi
+
+  echo "Installed Typhoon for Linux"
+  echo "CLI: $HOME/.local/bin/typhoon"
+  echo "GUI: $HOME/.local/bin/typhoon-gui (GTK4/Libadwaita on GNOME, Qt6 on KDE)"
+  exit 0
+fi
+
 test -d build/Typhoon.app || ./scripts/build-app.sh
 mkdir -p "$HOME/Applications" "$HOME/.local/bin"
 target="$HOME/Applications/Typhoon.app"

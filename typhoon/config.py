@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 import time
 
@@ -19,7 +20,11 @@ SUPPORTED_TYPE = 0x4E2A
 def config_path() -> Path:
     if directory := os.environ.get("TYPHOON_CONFIG_DIR"):
         return Path(directory) / "device.json"
-    return Path.home() / "Library/Application Support/Typhoon/device.json"
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Typhoon/device.json"
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg_config) if xdg_config else Path.home() / ".config"
+    return base / "typhoon" / "device.json"
 
 
 def selection_path() -> Path:

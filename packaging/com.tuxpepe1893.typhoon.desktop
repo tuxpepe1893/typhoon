@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Typhoon
+Comment=Local Wi-Fi and cloud controller for Tornado/AUX air conditioners
+Exec=typhoon-gui
+Icon=com.tuxpepe1893.typhoon
+Terminal=false
+Categories=Utility;Settings;Network;
+Keywords=air conditioner;climate;hvac;tornado;aux;homekit;
+StartupNotify=true
+StartupWMClass=com.tuxpepe1893.typhoon

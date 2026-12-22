@@ -1,4 +1,4 @@
-"""JSON command-line boundary used by the native macOS application."""
+"""JSON command-line boundary used by the native desktop apps and CLI."""
 
 import argparse
 from contextlib import contextmanager
@@ -39,12 +39,16 @@ def parser():
     root.add_argument("--version", action="version", version=__version__)
     commands = root.add_subparsers(dest="command", required=True, parser_class=Parser)
     for name in ("discover", "configure", "status", "set", "config", "doctor",
-                 "cloud-login", "cloud-devices", "cloud-select", "cloud-logout", "homekit"):
+                 "cloud-login", "cloud-devices", "cloud-select", "cloud-logout", "homekit", "gui"):
         command = commands.add_parser(name)
         command.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
+        if name == "gui":
+            command.add_argument("--toolkit", choices=["auto", "gtk", "qt"], default="auto",
+                                 help="Linux desktop toolkit (default: auto-detect GNOME->GTK, KDE->Qt)")
+            command.add_argument("--background", action="store_true", help="start hidden/minimized if supported")
         if name == "homekit":
             command.add_argument("action", choices=["status", "start", "enable", "disable", "pairing"])
-            command.add_argument("--address", help="This Mac's local IPv4 address (foreground start only)")
+            command.add_argument("--address", help="This computer's local IPv4 address (foreground start only)")
             command.add_argument("--port", type=int, default=51826, help="Home bridge port (foreground start only)")
         if name in {"discover", "status", "set"}:
             command.add_argument("--timeout", type=float, default=5, help="local network request timeout in seconds (default 5)")
@@ -290,17 +294,31 @@ def dispatch(args):
         devices = discover(timeout=args.timeout, host=args.host)
         result = {"devices": [device.to_dict() for device in devices]}
         if not devices:
-            result["hint"] = "No compatible air conditioner replied. Connect this Mac to the same LAN as the air conditioner, allow Local Network access in macOS, and check that the router does not isolate Wi-Fi clients. If you know its IP, try discover --host IP."
+            if sys.platform == "darwin":
+                result["hint"] = "No compatible air conditioner replied. Connect this Mac to the same LAN as the air conditioner, allow Local Network access in macOS, and check that the router does not isolate Wi-Fi clients. If you know its IP, try discover --host IP."
+            else:
+                result["hint"] = "No compatible air conditioner replied. Connect this computer to the same LAN as the air conditioner, allow UDP discovery through your firewall, and check that the router does not isolate Wi-Fi clients. If you know its IP, try discover --host IP."
         return result
     if args.command == "doctor":
         device = active_device()
+        if sys.platform == "darwin":
+            hints = [
+                "The Mac and air conditioner need to share the same local network; 5 GHz on the Mac is fine when bridged to 2.4 GHz.",
+                "Allow Typhoon Local Network access in macOS System Settings > Privacy & Security.",
+                "Check that the router does not isolate Wi-Fi clients. Some Wi-Fi module firmware or account bindings may restrict local access.",
+                "No Wi-Fi password or Tornado account password is needed for local control.",
+            ]
+        else:
+            hints = [
+                "This computer and the air conditioner need to share the same local network; 5 GHz is fine when bridged to 2.4 GHz.",
+                "Ensure your firewall allows outgoing UDP discovery and replies on the local subnet.",
+                "Check that the router does not isolate Wi-Fi clients. Some Wi-Fi module firmware or account bindings may restrict local access.",
+                "No Wi-Fi password or Tornado account password is needed for local control.",
+            ]
         return {"version": __version__, "platform": platform.platform(),
                 "configPath": str(config_path()), "device": device,
                 "interfaces": local_interfaces(), "discoveryPorts": list(DISCOVERY_PORTS),
-                "hints": ["The Mac and air conditioner need to share the same local network; 5 GHz on the Mac is fine when bridged to 2.4 GHz.",
-                          "Allow Typhoon Local Network access in macOS System Settings > Privacy & Security.",
-                          "Check that the router does not isolate Wi-Fi clients. Some Wi-Fi module firmware or account bindings may restrict local access.",
-                          "No Wi-Fi password or Tornado account password is needed for local control."]}
+                "hints": hints}
     changes = requested_changes(args) if args.command == "set" else None
     with device_lock():
         explicit_local = any(getattr(args, field) is not None for field in ("host", "mac", "devtype", "port"))
@@ -319,7 +337,11 @@ def dispatch(args):
 
 def main(argv=None):
     try:
-        result = {"ok": True, **dispatch(parser().parse_args(argv))}
+        parsed = parser().parse_args(argv)
+        if parsed.command == "gui":
+            from .gui.launcher import launch
+            return launch(toolkit=parsed.toolkit, background=parsed.background)
+        result = {"ok": True, **dispatch(parsed)}
         exit_code = 0
     except TyphoonError as exc:
         result = {"ok": False, "error": str(exc), **exc.details}
