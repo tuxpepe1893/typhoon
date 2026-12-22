@@ -20,6 +20,8 @@ modules:
       - install -Dm644 packaging/com.tuxpepe1893.typhoon.desktop /app/share/applications/com.tuxpepe1893.typhoon.desktop
       - install -Dm644 packaging/com.tuxpepe1893.typhoon.metainfo.xml /app/share/metainfo/com.tuxpepe1893.typhoon.metainfo.xml
       - install -Dm644 packaging/typhoon.svg /app/share/icons/hicolor/scalable/apps/com.tuxpepe1893.typhoon.svg
+      - install -Dm644 packaging/typhoon-symbolic.svg /app/share/icons/hicolor/symbolic/apps/com.tuxpepe1893.typhoon-symbolic.svg
+      - install -Dm644 packaging/icons/com.tuxpepe1893.typhoon.png /app/share/icons/hicolor/512x512/apps/com.tuxpepe1893.typhoon.png
       - install -d /app/share/typhoon/Fonts
       - install -m644 packaging/Fonts/*.ttf /app/share/typhoon/Fonts/
     sources:

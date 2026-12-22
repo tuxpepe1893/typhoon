@@ -1,14 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#0284c7"/>
+    <linearGradient id="base-rim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1a5fb4"/>
+      <stop offset="50%" stop-color="#15508f"/>
+      <stop offset="100%" stop-color="#145369"/>
+    </linearGradient>
+    <linearGradient id="face-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c71d8"/>
+      <stop offset="55%" stop-color="#2286c4"/>
+      <stop offset="100%" stop-color="#26a29a"/>
+    </linearGradient>
+    <linearGradient id="highlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wind-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d6ecff"/>
     </linearGradient>
   </defs>
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
-  <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round">
-    <path d="M28 48h48a12 12 0 1 0-12-12"/>
-    <path d="M24 66h68a12 12 0 1 1-12 12"/>
-    <path d="M36 84h34a10 10 0 1 1-10 10"/>
+  <!-- Extruded Adwaita bottom rim -->
+  <rect x="12" y="18" width="104" height="98" rx="22" fill="url(#base-rim)"/>
+  <!-- Main Adwaita front tile -->
+  <rect x="12" y="12" width="104" height="96" rx="22" fill="url(#face-grad)"/>
+  <!-- Top bevel highlight -->
+  <rect x="13" y="13" width="102" height="94" rx="21" fill="none" stroke="url(#highlight)" stroke-width="2"/>
+  <!-- Subtle shadow under wind ribbons -->
+  <g fill="none" stroke="#0c3b66" stroke-opacity="0.28" stroke-width="7.5" stroke-linecap="round" transform="translate(0, 2.5)">
+    <path d="M40 50 H60 A10 10 0 1 0 50 40"/>
+    <path d="M29 62 H81 A12 12 0 1 0 69 50"/>
+    <path d="M40 74 H68 A10 10 0 1 1 58 84"/>
+  </g>
+  <!-- Crisp icy-white Adwaita wind curls -->
+  <g fill="none" stroke="url(#wind-grad)" stroke-width="7.5" stroke-linecap="round">
+    <path d="M40 50 H60 A10 10 0 1 0 50 40"/>
+    <path d="M29 62 H81 A12 12 0 1 0 69 50"/>
+    <path d="M40 74 H68 A10 10 0 1 1 58 84"/>
   </g>
 </svg>

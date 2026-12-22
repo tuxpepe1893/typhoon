@@ -13,6 +13,11 @@
     </p>
   </description>
   <launchable type="desktop-id">com.tuxpepe1893.typhoon.desktop</launchable>
+  <icon type="stock">com.tuxpepe1893.typhoon</icon>
+  <categories>
+    <category>Utility</category>
+    <category>Network</category>
+  </categories>
   <url type="homepage">https://github.com/tuxpepe1893/typhoon</url>
   <url type="bugtracker">https://github.com/tuxpepe1893/typhoon/issues</url>
   <developer id="com.tuxpepe1893">

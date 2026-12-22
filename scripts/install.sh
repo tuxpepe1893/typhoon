@@ -7,6 +7,8 @@ if [ "$(uname -s)" = "Linux" ]; then
   mkdir -p "$HOME/.local/bin" \
     "$HOME/.local/share/applications" \
     "$HOME/.local/share/icons/hicolor/scalable/apps" \
+    "$HOME/.local/share/icons/hicolor/symbolic/apps" \
+    "$HOME/.local/share/icons/hicolor/512x512/apps" \
     "$HOME/.local/share/typhoon/Fonts"
 
   for bin_name in typhoon typhoon-gui; do
@@ -22,6 +24,8 @@ if [ "$(uname -s)" = "Linux" ]; then
 
   cp packaging/Fonts/*.ttf "$HOME/.local/share/typhoon/Fonts/"
   cp packaging/typhoon.svg "$HOME/.local/share/icons/hicolor/scalable/apps/com.tuxpepe1893.typhoon.svg"
+  cp packaging/typhoon-symbolic.svg "$HOME/.local/share/icons/hicolor/symbolic/apps/com.tuxpepe1893.typhoon-symbolic.svg"
+  cp packaging/icons/com.tuxpepe1893.typhoon.png "$HOME/.local/share/icons/hicolor/512x512/apps/com.tuxpepe1893.typhoon.png"
   sed "s|^Exec=.*|Exec=$HOME/.local/bin/typhoon-gui|" \
     packaging/com.tuxpepe1893.typhoon.desktop \
     > "$HOME/.local/share/applications/com.tuxpepe1893.typhoon.desktop"

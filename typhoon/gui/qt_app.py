@@ -1401,6 +1401,9 @@ def run_qt_app(*, background: bool = False) -> int:
     app = QtWidgets.QApplication([])
     app.setApplicationName("Typhoon")
     app.setDesktopFileName(APP_ID)
+    app_icon = QtGui.QIcon.fromTheme(APP_ID)
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
 
     fonts_dir = bundled_fonts_dir()
     if fonts_dir is not None:

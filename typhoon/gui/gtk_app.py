@@ -1381,6 +1381,7 @@ class TyphoonGtkApplication(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        Gtk.Window.set_default_icon_name(APP_ID)
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
         display = Gdk.Display.get_default()
