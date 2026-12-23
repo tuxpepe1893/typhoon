@@ -9,7 +9,7 @@ import pytest
 from typhoon import config, discovery, homekit, homekit_service as service, keychain
 from typhoon.config import DeviceIdentity
 from typhoon.errors import TyphoonError
-from typhoon.gui import backend as gui_backend
+from typhoon.gui import backend as gui_backend, desktop, launcher
 from typhoon.gui.desktop import detect_desktop, detect_toolkit, resolve_toolkit
 
 
@@ -167,6 +167,12 @@ def test_linux_homekit_systemd_service_lifecycle(tmp_path, monkeypatch):
         ({"XDG_SESSION_DESKTOP": "plasma"}, "kde", "qt"),
         ({"DESKTOP_SESSION": "plasmawayland"}, "kde", "qt"),
         ({"KDE_FULL_SESSION": "true"}, "kde", "qt"),
+        ({"KDE_SESSION_VERSION": "6"}, "kde", "qt"),
+        ({"DESKTOP_SESSION": "/usr/share/wayland-sessions/plasma.desktop"}, "kde", "qt"),
+        ({"XDG_CURRENT_DESKTOP": "GNOME-Classic:GNOME", "KDE_FULL_SESSION": "1"}, "gnome", "gtk"),
+        ({"XDG_CURRENT_DESKTOP": "GNOME", "DESKTOP_SESSION": "plasma"}, "gnome", "gtk"),
+        ({"XDG_CURRENT_DESKTOP": "KDE", "XDG_SESSION_DESKTOP": "gnome"}, "kde", "qt"),
+        ({"XDG_SESSION_DESKTOP": "gnome-wayland", "KDE_SESSION_VERSION": "6"}, "gnome", "gtk"),
         ({"XDG_CURRENT_DESKTOP": "GNOME", "TYPHOON_GUI_BACKEND": "qt"}, "gnome", "qt"),
         ({"XDG_CURRENT_DESKTOP": "KDE", "TYPHOON_GUI_BACKEND": "gtk"}, "kde", "gtk"),
         ({"XDG_CURRENT_DESKTOP": "sway"}, "other", "gtk"),
@@ -184,6 +190,62 @@ def test_resolve_toolkit_explicit_and_invalid():
     assert resolve_toolkit("qt", {"XDG_CURRENT_DESKTOP": "GNOME"}) == "qt"
     with pytest.raises(ValueError, match="Unsupported toolkit"):
         resolve_toolkit("motif", {})
+
+
+@pytest.mark.parametrize(
+    "session,available,expected",
+    [("KDE", {"qt", "gtk"}, "qt"), ("GNOME", {"qt", "gtk"}, "gtk"), ("KDE", {"gtk"}, "gtk")],
+)
+def test_launcher_selects_available_frontend(monkeypatch, session, available, expected):
+    monkeypatch.setattr(launcher.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", session)
+    monkeypatch.delenv("TYPHOON_GUI_BACKEND", raising=False)
+    monkeypatch.setattr(launcher, "toolkit_available_in_current_python", available.__contains__)
+    monkeypatch.setattr(launcher, "find_python_for_toolkit", lambda _: None)
+    calls = []
+    for name in ("gtk", "qt"):
+        def run(*, background, name=name):
+            calls.append((name, background))
+            return 0
+
+        module = SimpleNamespace(**{f"run_{name}_app": run})
+        monkeypatch.setitem(launcher.sys.modules, f"typhoon.gui.{name}_app", module)
+
+    assert launcher.launch(background=True) == 0
+    assert calls == [(expected, True)]
+
+
+def test_launcher_prefers_system_qt_over_venv_gtk(monkeypatch):
+    monkeypatch.setattr(launcher.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.delenv("TYPHOON_GUI_BACKEND", raising=False)
+    monkeypatch.delenv("TYPHOON_REEXEC", raising=False)
+    monkeypatch.setattr(launcher, "toolkit_available_in_current_python", lambda name: name == "gtk")
+    monkeypatch.setattr(launcher, "find_python_for_toolkit", lambda _: "/usr/bin/python3")
+    calls = []
+    monkeypatch.setattr(launcher, "_reexec_with_python", lambda *args: calls.append(args) or 0)
+    assert launcher.launch() == 0
+    assert calls == [("/usr/bin/python3", "qt", False)]
+
+
+@pytest.mark.parametrize("requested,override", [("qt", ""), ("auto", "qt"), ("auto", "")])
+def test_launcher_missing_bindings(monkeypatch, capsys, requested, override):
+    monkeypatch.setattr(launcher.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.setenv("TYPHOON_GUI_BACKEND", override)
+    available = {"gtk"} if override or requested == "qt" else set()
+    monkeypatch.setattr(launcher, "toolkit_available_in_current_python", available.__contains__)
+    monkeypatch.setattr(launcher, "find_python_for_toolkit", lambda _: None)
+    assert launcher.launch(toolkit=requested) == 1
+    assert "Qt6 Python bindings" in capsys.readouterr().err
+
+
+def test_breeze_icon_is_packaged():
+    from xml.etree import ElementTree
+
+    svg = ElementTree.parse(desktop.BREEZE_ICON).getroot()
+    assert svg.tag == "{http://www.w3.org/2000/svg}svg"
+    assert svg.get("viewBox") == "0 0 48 48"
 
 
 def test_gui_backend_models_and_qr():

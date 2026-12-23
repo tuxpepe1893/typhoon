@@ -16,9 +16,9 @@ from .backend import (
     run_backend,
     state_matches,
 )
+from .desktop import APP_ID, BREEZE_ICON, detect_desktop
 from .qt_compat import QtCore, QtGui, QtWidgets, Signal
 
-APP_ID = "com.tuxpepe1893.typhoon"
 MODES = [
     ("auto", "Auto"),
     ("cool", "Cool"),
@@ -906,7 +906,9 @@ class TyphoonQtWindow(QtWidgets.QMainWindow):
         self.tray: QtWidgets.QSystemTrayIcon | None = None
         if not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
             return
-        icon = QtGui.QIcon.fromTheme("weather-windy")
+        icon = self.app.windowIcon()
+        if icon.isNull():
+            icon = QtGui.QIcon.fromTheme("weather-windy")
         if icon.isNull():
             icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_ComputerIcon)
         self.tray = QtWidgets.QSystemTrayIcon(icon, self)
@@ -1401,7 +1403,10 @@ def run_qt_app(*, background: bool = False) -> int:
     app = QtWidgets.QApplication([])
     app.setApplicationName("Typhoon")
     app.setDesktopFileName(APP_ID)
-    app_icon = QtGui.QIcon.fromTheme(APP_ID)
+    if detect_desktop() == "kde" and BREEZE_ICON.is_file():
+        app_icon = QtGui.QIcon(str(BREEZE_ICON))
+    else:
+        app_icon = QtGui.QIcon.fromTheme(APP_ID)
     if not app_icon.isNull():
         app.setWindowIcon(app_icon)
 

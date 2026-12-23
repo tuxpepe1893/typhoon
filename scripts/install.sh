@@ -23,6 +23,8 @@ if [ "$(uname -s)" = "Linux" ]; then
   "$HOME/.local/bin/typhoon" --json --version >/dev/null
 
   cp packaging/Fonts/*.ttf "$HOME/.local/share/typhoon/Fonts/"
+  install -Dm644 typhoon/gui/typhoon-breeze.svg \
+    "$HOME/.local/share/icons/breeze/apps/48/com.tuxpepe1893.typhoon.svg"
   cp packaging/typhoon.svg "$HOME/.local/share/icons/hicolor/scalable/apps/com.tuxpepe1893.typhoon.svg"
   cp packaging/typhoon-symbolic.svg "$HOME/.local/share/icons/hicolor/symbolic/apps/com.tuxpepe1893.typhoon-symbolic.svg"
   cp packaging/icons/com.tuxpepe1893.typhoon.png "$HOME/.local/share/icons/hicolor/512x512/apps/com.tuxpepe1893.typhoon.png"

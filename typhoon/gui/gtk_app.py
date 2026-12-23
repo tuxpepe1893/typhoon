@@ -21,8 +21,8 @@ from .backend import (  # noqa: E402
     run_backend,
     state_matches,
 )
+from .desktop import APP_ID, BREEZE_ICON, detect_desktop  # noqa: E402
 
-APP_ID = "com.tuxpepe1893.typhoon"
 MODES = [
     ("auto", "Auto"),
     ("cool", "Cool"),
@@ -1381,10 +1381,15 @@ class TyphoonGtkApplication(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
-        Gtk.Window.set_default_icon_name(APP_ID)
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
         display = Gdk.Display.get_default()
+        if display is not None and detect_desktop() == "kde" and BREEZE_ICON.is_file():
+            # The desktop still determines branding if GTK was forced on Plasma.
+            Gtk.IconTheme.get_for_display(display).add_search_path(str(BREEZE_ICON.parent))
+            Gtk.Window.set_default_icon_name(BREEZE_ICON.stem)
+        else:
+            Gtk.Window.set_default_icon_name(APP_ID)
         if display is not None:
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION

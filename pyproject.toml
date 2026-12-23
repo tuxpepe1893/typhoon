@@ -36,6 +36,10 @@ typhoon-gui = "typhoon.gui.launcher:main"
 
 [tool.setuptools.packages.find]
 include = ["typhoon*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"typhoon.gui" = ["typhoon-breeze.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -123,6 +123,8 @@ typhoon --json doctor
 uv run --extra dev pytest -q
 ```
 
+At launch, Typhoon follows the current desktop. GNOME uses GTK and the Adwaita icon. Plasma uses Qt and a Breeze icon for the window and tray. The Breeze icon theme also supplies the launcher icon. The Flatpak includes both toolkits. For native installs, automatic selection checks the system Python for the preferred toolkit before falling back to the other one.
+
 You can override the toolkit with `typhoon-gui --toolkit gtk`, `typhoon-gui --toolkit qt`, or `TYPHOON_GUI_BACKEND=gtk|qt` (or launch via `typhoon gui`). Device settings are stored in `${XDG_CONFIG_HOME:-~/.config}/typhoon/` with owner-only permissions, and `typhoon homekit enable` installs a `systemd --user` service (`typhoon-homekit.service`).
 
 The build goes to `build/Typhoon.app`. Installation puts the app in `~/Applications/Typhoon.app` (or replaces an existing `/Applications/Typhoon.app` if you moved it there) and links the CLI at `~/.local/bin/typhoon`. If the Apple Home service is already enabled, installation refreshes and restarts it so it runs the newly installed code. Builds are signed ad hoc by default. To sign the app with a stable identity for its network backend across updates, set `TYPHOON_SIGNING_IDENTITY` to an installed Developer ID Application identity before building. Signing doesn't notarize the app.

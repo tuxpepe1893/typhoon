@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="18" y1="2" x2="30" y2="46">
+      <stop stop-color="#30d5df"/>
+      <stop offset=".52" stop-color="#179de3"/>
+      <stop offset="1" stop-color="#2463bd"/>
+    </linearGradient>
+    <linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="19" y1="16" x2="41" y2="38">
+      <stop stop-color="#092956" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#092956" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="24" r="22" fill="url(#sky)"/>
+  <path fill="#fff" opacity=".24" d="M2 24a22 22 0 0 1 44 0 22 21 0 0 0-44 0"/>
+  <path fill="#122652" opacity=".28" d="M2 24a22 22 0 0 0 44 0 22 21 0 0 1-44 0"/>
+  <path fill="url(#shade)" d="M11.94 19.56 13 18.5H18.88L15.94 15.56 17 14.5A4 4 0 0 1 21 10.5L24.89 10.61 29 14.72 33 13.5 37.6 14.4
+    45.97 22.77A22 22 0 0 1 28.42 45.54L7.94 25.06 9 24H16.38Z"/>
+  <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+    <path d="M13 18.5H21a4 4 0 1 0-4-4"/>
+    <path d="M9 24H33a5 5 0 1 0-5-5"/>
+    <path d="M13 29.5H25a4 4 0 1 1-4 4"/>
+  </g>
+</svg>

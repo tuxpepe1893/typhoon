@@ -3,9 +3,12 @@
 from collections.abc import Mapping
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
+APP_ID = "com.tuxpepe1893.typhoon"
+BREEZE_ICON = Path(__file__).with_name("typhoon-breeze.svg")
 VALID_TOOLKITS = ("gtk", "qt")
 
 _GTK_PROBE = (
@@ -23,27 +26,21 @@ _QT_PROBE = (
 )
 
 
-def _desktop_tokens(env: Mapping[str, str]) -> set[str]:
-    tokens: set[str] = set()
-    for key in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"):
-        raw = env.get(key, "")
-        for part in raw.replace(":", " ").replace(";", " ").replace(",", " ").split():
-            cleaned = part.strip().lower()
-            if cleaned:
-                tokens.add(cleaned)
-    return tokens
-
-
 def detect_desktop(env: Mapping[str, str] | None = None) -> str:
-    """Return 'gnome', 'kde', or 'other' based on standard Linux desktop env vars."""
+    """Prefer the current desktop over older session names and inherited flags."""
     env = os.environ if env is None else env
-    tokens = _desktop_tokens(env)
-    if env.get("KDE_FULL_SESSION", "").lower() in {"true", "1", "yes"} or any(
-        token == "kde" or token.startswith("plasma") or "kde" in token for token in tokens
-    ):
+    for key in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"):
+        for value in re.split(r"[:;,\s]+", env.get(key, "").lower()):
+            # Some display managers provide the full path to a .desktop file.
+            name = value.rsplit("/", 1)[-1].removesuffix(".desktop")
+            if name.startswith(("plasma", "kde")) or name.endswith("-kde"):
+                return "kde"
+            if name.startswith("gnome") or name.endswith("-gnome"):
+                return "gnome"
+    if env.get("KDE_FULL_SESSION", "").strip().lower() in {"true", "1", "yes"}:
         return "kde"
-    if any(token == "gnome" or "gnome" in token for token in tokens):
-        return "gnome"
+    if env.get("KDE_SESSION_VERSION", "").strip().isdigit():
+        return "kde"
     return "other"
 
 
@@ -102,13 +99,14 @@ def toolkit_available_in_current_python(toolkit: str) -> bool:
 def find_python_for_toolkit(toolkit: str) -> str | None:
     """Find a system Python interpreter that has the requested toolkit bindings."""
     probe = _GTK_PROBE if toolkit == "gtk" else _QT_PROBE
-    current = str(Path(sys.executable).resolve()) if sys.executable else ""
+    # A venv may symlink the same binary but hide the system GUI packages.
+    current = Path(sys.executable).absolute()
     candidates = ["/usr/bin/python3", "/usr/local/bin/python3"]
     for candidate in candidates:
         path = Path(candidate)
         if not path.is_file() or not os.access(path, os.X_OK):
             continue
-        if str(path.resolve()) == current:
+        if path == current:
             continue
         try:
             result = subprocess.run(

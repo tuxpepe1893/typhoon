@@ -10,15 +10,20 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
+  - --talk-name=org.kde.StatusNotifierWatcher
   - --talk-name=org.freedesktop.secrets
   - --env=PYTHONPATH=/app/lib/python3.14/site-packages
 modules:
   - name: typhoon
     buildsystem: simple
+    build-options:
+      build-args:
+        - --share=network
     build-commands:
-      - pip3 install --no-build-isolation --prefix=/app .
+      - pip3 install --prefix=/app -r packaging/flatpak/requirements.txt .
       - install -Dm644 packaging/com.tuxpepe1893.typhoon.desktop /app/share/applications/com.tuxpepe1893.typhoon.desktop
       - install -Dm644 packaging/com.tuxpepe1893.typhoon.metainfo.xml /app/share/metainfo/com.tuxpepe1893.typhoon.metainfo.xml
+      - install -Dm644 typhoon/gui/typhoon-breeze.svg /app/share/icons/breeze/apps/48/com.tuxpepe1893.typhoon.svg
       - install -Dm644 packaging/typhoon.svg /app/share/icons/hicolor/scalable/apps/com.tuxpepe1893.typhoon.svg
       - install -Dm644 packaging/typhoon-symbolic.svg /app/share/icons/hicolor/symbolic/apps/com.tuxpepe1893.typhoon-symbolic.svg
       - install -Dm644 packaging/icons/com.tuxpepe1893.typhoon.png /app/share/icons/hicolor/512x512/apps/com.tuxpepe1893.typhoon.png

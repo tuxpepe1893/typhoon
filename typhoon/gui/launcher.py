@@ -8,7 +8,7 @@ import sys
 
 from .backend import resolve_backend_command
 from .desktop import (
-    detect_desktop,
+    VALID_TOOLKITS,
     find_python_for_toolkit,
     resolve_toolkit,
     toolkit_available_in_current_python,
@@ -54,30 +54,22 @@ def launch(*, toolkit: str = "auto", background: bool = False) -> int:
         print("On macOS, open Typhoon.app instead of the Linux GUI launcher.", file=sys.stderr)
         return 1
 
-    selected = resolve_toolkit(toolkit)
-    desktop = detect_desktop()
+    preferred = resolve_toolkit(toolkit)
+    candidates = [preferred]
+    override = os.environ.get("TYPHOON_GUI_BACKEND", "").strip().lower()
+    if toolkit == "auto" and override not in VALID_TOOLKITS:
+        candidates.append("qt" if preferred == "gtk" else "gtk")
 
-    if not toolkit_available_in_current_python(selected):
+    for selected in candidates:
+        if toolkit_available_in_current_python(selected):
+            break
         if os.environ.get("TYPHOON_REEXEC") != "1":
             system_python = find_python_for_toolkit(selected)
             if system_python:
                 return _reexec_with_python(system_python, selected, background)
-        # If auto-detected on a non-GNOME/non-KDE desktop or inside a Flatpak
-        # sandbox bundling one runtime toolkit, try the alternate toolkit before failing.
-        if toolkit == "auto" and (desktop == "other" or Path("/.flatpak-info").exists()):
-            alternate = "qt" if selected == "gtk" else "gtk"
-            if toolkit_available_in_current_python(alternate):
-                selected = alternate
-            elif os.environ.get("TYPHOON_REEXEC") != "1":
-                alt_python = find_python_for_toolkit(alternate)
-                if alt_python:
-                    return _reexec_with_python(alt_python, alternate, background)
-            else:
-                print(_install_hint(selected), file=sys.stderr)
-                return 1
-        else:
-            print(_install_hint(selected), file=sys.stderr)
-            return 1
+    else:
+        print(_install_hint(preferred), file=sys.stderr)
+        return 1
 
     if selected == "gtk":
         from .gtk_app import run_gtk_app

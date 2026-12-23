@@ -14,7 +14,7 @@ BUNDLE="build/${APP_ID}.flatpak"
 SRC_DIR="build/flatpak-src"
 rm -rf "$BUILD_DIR" "$REPO_DIR" "$SRC_DIR"
 mkdir -p build "$SRC_DIR"
-cp -R typhoon pyproject.toml README.md LICENSE "$SRC_DIR/"
+cp -R typhoon pyproject.toml README.md LICENSE packaging/flatpak/requirements.txt "$SRC_DIR/"
 
 # Detect Python minor version inside the SDK (e.g. python3.14)
 PY_VER=$(flatpak run --command=python3 "${SDK}//${SDK_VER}" -c 'import sys; print(f"python{sys.version_info.major}.{sys.version_info.minor}")')
@@ -24,13 +24,15 @@ flatpak build-init "$BUILD_DIR" "$APP_ID" "${SDK}//${SDK_VER}" "${RUNTIME}//${RU
 
 # Install typhoon and its runtime dependencies inside the SDK sandbox using pip
 flatpak build --share=network --filesystem="$PWD/$SRC_DIR" "$BUILD_DIR" \
-  python3 -m pip install --no-cache-dir --prefix=/app "$PWD/$SRC_DIR"
+  python3 -m pip install --no-cache-dir --prefix=/app -r "$PWD/$SRC_DIR/requirements.txt" "$PWD/$SRC_DIR"
 
-# Install desktop entry, AppStream metainfo, Adwaita icons (SVG + symbolic + PNG sizes), and fonts
+# Install desktop entry, AppStream metainfo, Breeze and Adwaita icons, and fonts
 install -Dm644 packaging/com.tuxpepe1893.typhoon.desktop \
   "${BUILD_DIR}/files/share/applications/${APP_ID}.desktop"
 install -Dm644 packaging/com.tuxpepe1893.typhoon.metainfo.xml \
   "${BUILD_DIR}/files/share/metainfo/${APP_ID}.metainfo.xml"
+install -Dm644 typhoon/gui/typhoon-breeze.svg \
+  "${BUILD_DIR}/files/share/icons/breeze/apps/48/${APP_ID}.svg"
 install -Dm644 packaging/typhoon.svg \
   "${BUILD_DIR}/files/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
 install -Dm644 packaging/typhoon-symbolic.svg \
@@ -103,6 +105,7 @@ flatpak build-finish "$BUILD_DIR" \
   --socket=wayland \
   --socket=fallback-x11 \
   --device=dri \
+  --talk-name=org.kde.StatusNotifierWatcher \
   --talk-name=org.freedesktop.secrets \
   --env="PYTHONPATH=${SITE_DIR}"
 
